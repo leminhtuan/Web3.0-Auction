@@ -1,0 +1,226 @@
+#pragma version 5
+txn ApplicationID
+int 0
+==
+bnz main_l21
+txn OnCompletion
+int NoOp
+==
+bnz main_l13
+txn OnCompletion
+int DeleteApplication
+==
+bnz main_l12
+txn OnCompletion
+int UpdateApplication
+==
+bnz main_l11
+txn OnCompletion
+int OptIn
+==
+bnz main_l10
+txn OnCompletion
+int CloseOut
+==
+bnz main_l9
+txn OnCompletion
+int ClearState
+==
+bnz main_l8
+err
+main_l8:
+int 1
+return
+main_l9:
+int 1
+return
+main_l10:
+int 1
+return
+main_l11:
+txn Sender
+byte "seller"
+app_global_get
+==
+assert
+int 1
+return
+main_l12:
+txn Sender
+byte "seller"
+app_global_get
+==
+assert
+int 1
+return
+main_l13:
+txna ApplicationArgs 0
+byte "setup"
+==
+bnz main_l20
+txna ApplicationArgs 0
+byte "bid"
+==
+bnz main_l19
+txna ApplicationArgs 0
+byte "claim"
+==
+bnz main_l17
+err
+main_l17:
+callsub claimasset_2
+main_l18:
+int 1
+return
+main_l19:
+callsub placebid_1
+b main_l18
+main_l20:
+callsub setupauction_0
+b main_l18
+main_l21:
+byte "seller"
+txn Sender
+app_global_put
+byte "nft_id"
+int 0
+app_global_put
+byte "start_time"
+int 0
+app_global_put
+byte "end_time"
+int 0
+app_global_put
+byte "reserve_price"
+int 0
+app_global_put
+byte "min_bid_inc"
+int 0
+app_global_put
+byte "highest_bid"
+int 0
+app_global_put
+byte "highest_bidder"
+byte ""
+app_global_put
+int 1
+return
+
+// setup_auction
+setupauction_0:
+txn Sender
+byte "seller"
+app_global_get
+==
+assert
+byte "nft_id"
+app_global_get
+int 0
+==
+assert
+byte "nft_id"
+txna ApplicationArgs 1
+app_global_put
+byte "start_time"
+txna ApplicationArgs 2
+btoi
+app_global_put
+byte "end_time"
+txna ApplicationArgs 3
+btoi
+app_global_put
+byte "reserve_price"
+txna ApplicationArgs 4
+btoi
+app_global_put
+byte "min_bid_inc"
+txna ApplicationArgs 5
+btoi
+app_global_put
+byte "highest_bid"
+int 0
+app_global_put
+byte "highest_bidder"
+byte ""
+app_global_put
+retsub
+
+// place_bid
+placebid_1:
+global LatestTimestamp
+byte "start_time"
+app_global_get
+>=
+assert
+global LatestTimestamp
+byte "end_time"
+app_global_get
+<=
+assert
+txna ApplicationArgs 1
+btoi
+byte "highest_bid"
+app_global_get
+>
+assert
+txna ApplicationArgs 1
+btoi
+byte "reserve_price"
+app_global_get
+>=
+assert
+txna ApplicationArgs 1
+btoi
+byte "highest_bid"
+app_global_get
+byte "min_bid_inc"
+app_global_get
++
+>=
+assert
+byte "highest_bid"
+txna ApplicationArgs 1
+btoi
+app_global_put
+byte "highest_bidder"
+txn Sender
+app_global_put
+retsub
+
+// claim_asset
+claimasset_2:
+global LatestTimestamp
+byte "end_time"
+app_global_get
+>
+assert
+byte "highest_bid"
+app_global_get
+int 0
+==
+bnz claimasset_2_l2
+txn Sender
+byte "highest_bidder"
+app_global_get
+==
+assert
+b claimasset_2_l3
+claimasset_2_l2:
+txn Sender
+byte "seller"
+app_global_get
+==
+assert
+claimasset_2_l3:
+itxn_begin
+int axfer
+itxn_field TypeEnum
+byte "nft_id"
+app_global_get
+itxn_field XferAsset
+txn Sender
+itxn_field AssetReceiver
+int 1
+itxn_field AssetAmount
+itxn_submit
+retsub
